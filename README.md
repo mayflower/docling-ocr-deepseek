@@ -10,8 +10,24 @@ This package integrates the [DeepSeek-OCR](https://huggingface.co/deepseek-ai/De
 
 ## Installation
 
+### From PyPI (not yet available)
+
 ```bash
-pip install -e .[test]  # from this repository root
+pip install docling-ocr-deepseek
+```
+
+### From Source
+
+```bash
+git clone https://github.com/mayflower/docling-ocr-deepseek.git
+cd docling-ocr-deepseek
+pip install -e .
+```
+
+For development with tests:
+
+```bash
+pip install -e .[test]
 ```
 
 The optional `[vllm]` extra wires up the vLLM backend (not implemented yet).
