@@ -1,12 +1,28 @@
 # Docling DeepSeek OCR Plugin
 
-This package integrates the [DeepSeek-OCR](https://huggingface.co/deepseek-ai/DeepSeek-OCR) model with [Docling](https://github.com/docling-project/docling) through the plugin system. It exposes DeepSeek as an OCR backend that can be selected in Docling pipelines or via the CLI.
+This package integrates the [DeepSeek-OCR](https://huggingface.co/deepseek-ai/DeepSeek-OCR) model with [Docling](https://github.com/docling-project/docling) through the plugin system. It provides:
+
+1. **OCR Engine** - Extract text from scanned documents with layout-aware bounding boxes
+2. **Picture Description** - Generate detailed descriptions of images/figures in documents
+3. **Table Structure Detection** - Analyze and extract table structures from document images
+4. **Layout Analysis** - Detect and classify document layout elements
+
+## Features
+
+- Powerful vision-language model built on DeepSeek-VL2
+- **Layout-aware OCR with bounding boxes** via grounding mode
+- **Picture/figure description** for document enrichment
+- **Table structure extraction** with markdown output
+- **Document layout analysis** identifying headings, paragraphs, figures, etc.
+- Multilingual support (~100 languages)
+- High token efficiency (64-100 vision tokens per page)
 
 ## Requirements
 
-- NVIDIA GPU with CUDA support (DeepSeek-OCR currently uses GPU-only kernels).
-- Python 3.10+ with `torch` and `transformers` matching the pinned versions in `pyproject.toml`.
-- Docling ≥ 2.57.0 with external plugins enabled.
+- **NVIDIA GPU with CUDA support** (required - CPU not supported)
+- Python 3.10+ with `torch` and `transformers` matching the pinned versions in `pyproject.toml`
+- Docling >= 2.57.0 with external plugins enabled
+- ~7GB VRAM
 
 ## Installation
 
@@ -30,16 +46,14 @@ For development with tests:
 pip install -e .[test]
 ```
 
-The optional `[vllm]` extra wires up the vLLM backend (not implemented yet).
+## Quick Start
 
-## Usage
-
-### Python
+### Python API
 
 ```python
 from docling import DocumentConverter, InputFormat
 from docling.datamodel.pipeline_options import PdfFormatOption, PdfPipelineOptions
-from docling_ocr_deepseek.options import DeepseekOcrOptions
+from docling_ocr_deepseek import DeepseekOcrOptions
 
 opts = PdfPipelineOptions()
 opts.allow_external_plugins = True
@@ -59,51 +73,73 @@ print(result.document.export_to_markdown())
 docling --allow-external-plugins --ocr-engine deepseek_ocr scanned.pdf
 ```
 
-For GPU debugging, set `DOCLING_DEBUG=1` to keep intermediate DeepSeek artifacts.
+## Picture Description
+
+```python
+from docling_ocr_deepseek import DeepseekPictureDescriptionOptions
+
+opts = PdfPipelineOptions()
+opts.allow_external_plugins = True
+opts.do_picture_description = True
+opts.generate_picture_images = True  # Required!
+opts.picture_description_options = DeepseekPictureDescriptionOptions()
+```
+
+## Table Structure Detection
+
+```python
+from docling_ocr_deepseek import DeepseekTableStructureOptions
+
+opts = PdfPipelineOptions()
+opts.allow_external_plugins = True
+opts.do_table_structure = True
+opts.table_structure_options = DeepseekTableStructureOptions()
+```
+
+## Layout Analysis
+
+```python
+from docling_ocr_deepseek import DeepseekLayoutOptions
+
+opts = PdfPipelineOptions()
+opts.allow_external_plugins = True
+opts.layout_options = DeepseekLayoutOptions()
+```
 
 ## Attention Backends
 
-DeepSeek-OCR defaults to `flash_attention_2`. If `flash-attn` is not available in your environment, the plugin automatically falls back to the safe `eager` attention path.
+DeepSeek-OCR defaults to `flash_attention_2`. If not available, it falls back to `eager`:
 
 ```python
-DeepseekOcrOptions(attn_implementation="flash_attention_2")  # default, requires flash-attn
-DeepseekOcrOptions(attn_implementation="eager")               # no flash-attn dependency
+DeepseekOcrOptions(attn_implementation="flash_attention_2")  # default
+DeepseekOcrOptions(attn_implementation="eager")               # fallback
 ```
 
-When running on multi-GPU hosts, pin the device to a flash-attn capable card, for example:
+## Multi-GPU Support
 
+```python
+DeepseekOcrOptions(device="cuda:1")
+```
+
+Or:
 ```bash
-export CUDA_VISIBLE_DEVICES=0
+CUDA_VISIBLE_DEVICES=1 docling --allow-external-plugins --ocr-engine deepseek_ocr doc.pdf
 ```
 
-## Docling Integration Guide
+## Docling Integration
 
-1. **Install the plugin** alongside Docling (both must be in the same environment):
-
-   ```bash
-   pip install -U docling docling-ocr-deepseek
-   ```
-
-2. **Enable external plugins** in your pipeline options or CLI invocation:
-   - Python: set `opts.allow_external_plugins = True`.
-   - CLI: pass `--allow-external-plugins`.
-
-3. **Select the OCR engine**:
-   - Python: `opts.ocr_options = DeepseekOcrOptions(...)`.
-   - CLI: `docling --allow-external-plugins --ocr-engine deepseek_ocr scanned.pdf`.
-
-4. **Tune attention + device** (optional):
-   - Use `DeepseekOcrOptions(attn_implementation="eager")` if flash-attn is absent.
-   - Adjust `DeepseekOcrOptions(device="cuda:1")` or `CUDA_VISIBLE_DEVICES` if you have multiple GPUs.
-
-5. **Docling-serve**: set `DOCLING_SERVE_ALLOW_EXTERNAL_PLUGINS=1` and install this package in the same Python environment as the service to expose the engine through the API/CLI.
+1. Install both packages in the same environment
+2. Enable external plugins: `opts.allow_external_plugins = True`
+3. Select the engine via options
+4. For docling-serve: set `DOCLING_SERVE_ALLOW_EXTERNAL_PLUGINS=1`
 
 ## Development
 
-- Run the light-weight tests with `pytest`.
-- `AGENTS.md` tracks the agreed responsibilities for team members.
-- The implementation lives under `src/docling_ocr_deepseek/`; keep code ASCII unless upstream uses Unicode.
-- Manual GPU validation scripts:
-  - `python scripts/smoke_test.py` (no model download)
-  - `CUDA_VISIBLE_DEVICES=0 python scripts/gpu_end_to_end.py`
-  - `CUDA_VISIBLE_DEVICES=0 python scripts/gpu_pdf_test.py` (uses `tests/data/DEU_20082508_lang_expose.pdf`)
+```bash
+pip install -e .[test]
+pytest
+```
+
+## License
+
+MIT

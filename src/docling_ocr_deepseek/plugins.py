@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 from .model import DeepseekOcrModel
+from .picture_description_model import DeepseekPictureDescriptionModel
 
 
 def ocr_engines() -> Mapping[str, list[type]]:
@@ -13,5 +17,14 @@ def ocr_engines() -> Mapping[str, list[type]]:
     return {
         "ocr_engines": [
             DeepseekOcrModel,
+        ]
+    }
+
+
+def picture_description() -> Mapping[str, list[type]]:
+    """Expose available picture description model classes to Docling."""
+    return {
+        "picture_description": [
+            DeepseekPictureDescriptionModel,
         ]
     }
